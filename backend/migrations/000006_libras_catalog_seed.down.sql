@@ -1,0 +1,7 @@
+DELETE FROM exercise_options WHERE id::text LIKE '60000000-0000-4000-8000-%';
+DELETE FROM exercises WHERE id::text LIKE '50000000-0000-4000-8000-%';
+DELETE FROM libras_sign_metadata WHERE dictionary_entry_id::text LIKE '40000000-0000-4000-8000-%';
+DELETE FROM dictionary_entries WHERE id::text LIKE '40000000-0000-4000-8000-%';
+DELETE FROM lessons WHERE id::text LIKE '30000000-0000-4000-8000-%';
+DELETE FROM units WHERE id::text LIKE '20000000-0000-4000-8000-%';
+DELETE FROM courses WHERE id::text LIKE '10000000-0000-4000-8000-%';

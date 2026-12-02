@@ -67,3 +67,28 @@
 .btn-3d:active:not(:disabled) {
   transform: translateY(2px);
 }
+
+/* Acessibilidade: Alto Contraste e Movimento Reduzido */
+.high-contrast * {
+  border-color: #0f172a;
+}
+
+.reduced-motion *,
+.reduced-motion *::before,
+.reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

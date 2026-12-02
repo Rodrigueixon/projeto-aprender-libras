@@ -1,0 +1,117 @@
+name: CI — Qualidade, Segurança e Build
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-go:
+    name: Backend Go (fmt, vet, migrations, race tests)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: sinaliza_test
+          POSTGRES_USER: sinaliza
+          POSTGRES_PASSWORD: sinaliza_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sinaliza -d sinaliza_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Verificar formatação Go (gofmt)
+        working-directory: backend
+        run: |
+          UNFORMATTED=$(gofmt -l .)
+          if [ -n "$UNFORMATTED" ]; then
+            echo "Arquivos Go fora do padrão gofmt:"
+            echo "$UNFORMATTED"
+            exit 1
+          fi
+
+      - name: Análise estática Go (go vet)
+        working-directory: backend
+        run: go vet ./...
+
+      - name: Aplicar e verificar migrations PostgreSQL
+        env:
+          PGPASSWORD: sinaliza_ci_password
+        run: |
+          for f in backend/migrations/*.up.sql; do
+            echo "Aplicando $f"
+            psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U sinaliza -d sinaliza_test -f "$f"
+          done
+
+      - name: Testes unitários, integração e carga proporcional (-race)
+        working-directory: backend
+        env:
+          DATABASE_URL: postgres://sinaliza:sinaliza_ci_password@127.0.0.1:5432/sinaliza_test?sslmode=disable
+        run: go test -race -v ./...
+
+      - name: Build de verificação da imagem Docker do backend
+        run: docker build -t sinaliza-api:ci ./backend
+
+  frontend-nextjs:
+    name: Frontend Next.js (tsc, lint, build, zero emojis, audit)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Verificar ausência de emojis em src/
+        run: |
+          python3 -c '
+          import glob, re, sys
+          files = glob.glob("src/**/*.ts", recursive=True) + glob.glob("src/**/*.tsx", recursive=True)
+          emoji_re = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]")
+          bad = [(f, emoji_re.findall(open(f, encoding="utf-8").read())) for f in files]
+          bad = [x for x in bad if x[1]]
+          if bad:
+              print("Emojis encontrados em src/:", bad)
+              sys.exit(1)
+          print("Zero emojis verificados em", len(files), "arquivos.")
+          '
+
+      - name: Verificação TypeScript (tsc --noEmit)
+        run: npx tsc --noEmit
+
+      - name: Lint Next.js
+        run: npm run lint
+
+      - name: Build de produção Next.js (standalone)
+        run: npm run build
+
+      - name: Auditoria de dependências (relatório)
+        continue-on-error: true
+        run: npm audit --omit=dev
+
+      - name: Build de verificação da imagem Docker do frontend
+        run: docker build -f Dockerfile.frontend -t sinaliza-web:ci .

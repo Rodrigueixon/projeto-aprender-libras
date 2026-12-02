@@ -1,283 +1,428 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { X, Heart, ArrowRight, Zap, Trophy } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { BookOpen, CheckCircle2, RotateCcw, X } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
-import { Button } from "@/components/ui/button";
-import { FeedbackBanner } from "@/components/common/FeedbackBanner";
-import { getMockLesson } from "@/services/mock/curriculumData";
-import { mockUserStats } from "@/services/mock/userData";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { FeedbackBanner } from "@/components/common/FeedbackBanner";
+import { SignVideoPlayer } from "@/components/common/SignVideoPlayer";
+import { ExerciseRenderer } from "@/features/lesson-player/components/ExerciseRenderer";
+import { EmptyState, ErrorState, LoadingState } from "@/components/common/StateFeedback";
+import { lessonsApi } from "@/services/api";
+import { useSession } from "@/features/auth/SessionProvider";
+import type {
+  AttemptResult,
+  CompleteLessonResult,
+  LessonDetail,
+  PublicExercise,
+} from "@/types/api.types";
 
 interface LessonPlayerClientProps {
-  initialLessonId?: string;
+  lessonId: string;
 }
 
-export function LessonPlayerClient({ initialLessonId }: LessonPlayerClientProps) {
-  const params = useParams();
+export function LessonPlayerClient({ lessonId }: LessonPlayerClientProps) {
   const router = useRouter();
-  const lessonId = (initialLessonId || params?.id) as string;
-  const lesson = getMockLesson(lessonId || "lesson-2");
+  const { me } = useSession();
 
-  const exercises = lesson?.exercises || [];
-  const [currentExerciseIndex, setCurrentExerciseIndex] = useState(0);
+  const [lesson, setLesson] = useState<LessonDetail | null>(null);
+  const [queue, setQueue] = useState<PublicExercise[]>([]);
+  const [initialCount, setInitialCount] = useState(0);
+  const [completedCount, setCompletedCount] = useState(0);
+  const [showIntro, setShowIntro] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
-  const [feedbackStatus, setFeedbackStatus] = useState<"idle" | "correct" | "incorrect">("idle");
-  const [currentLives, setCurrentLives] = useState(mockUserStats.lives);
-  const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
-  const [isCompleted, setIsCompleted] = useState(false);
-  const [earnedXp, setEarnedXp] = useState(0);
+  const [orderedTokens, setOrderedTokens] = useState<string[]>([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [lastResult, setLastResult] = useState<AttemptResult | null>(null);
+  const [completion, setCompletion] = useState<CompleteLessonResult | null>(null);
+  const startedAtRef = useRef<number>(Date.now());
 
-  const currentExercise = exercises[currentExerciseIndex];
-  const progressPercent = exercises.length > 0
-    ? Math.round((currentExerciseIndex / exercises.length) * 100)
-    : 100;
+  const loadLesson = useCallback(async (forceFullReplay = false) => {
+    setIsLoading(true);
+    setError(null);
+    setCompletion(null);
+    setLastResult(null);
+    setSelectedOptionId(null);
+    setOrderedTokens([]);
+    try {
+      const [lessonData, exercisesRes] = await Promise.all([
+        lessonsApi.get(lessonId),
+        lessonsApi.listExercises(lessonId),
+      ]);
+      setLesson(lessonData);
 
-  // Suporte a atalhos numéricos do teclado (1, 2, 3, 4, Enter)
+      const all = exercisesRes.items;
+      setInitialCount(all.length);
+
+      // Retoma automaticamente do ponto exato onde o estudante parou se a lição estiver em andamento.
+      if (!forceFullReplay && lessonData.status === "in_progress") {
+        const pending = all.filter((e) => !e.already_answered_correctly);
+        if (pending.length > 0 && pending.length < all.length) {
+          setQueue(pending);
+          setCompletedCount(all.length - pending.length);
+          setShowIntro(false);
+          startedAtRef.current = Date.now();
+          return;
+        }
+      }
+
+      setQueue(all);
+      setCompletedCount(0);
+      setShowIntro(Boolean(lessonData.introduction || lessonData.explanation));
+      startedAtRef.current = Date.now();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erro ao carregar a lição.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [lessonId]);
+
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (feedbackStatus !== "idle") {
+    void loadLesson();
+  }, [loadLesson]);
+
+  const currentExercise = queue[0];
+  const feedbackStatus: "idle" | "correct" | "incorrect" = lastResult
+    ? lastResult.is_correct
+      ? "correct"
+      : "incorrect"
+    : "idle";
+
+  const canCheck = currentExercise
+    ? currentExercise.exercise_type === "structure_ordering"
+      ? orderedTokens.length > 0
+      : Boolean(selectedOptionId)
+    : false;
+
+  const handleCheck = useCallback(async () => {
+    if (!currentExercise || !canCheck || isSubmitting || lastResult) return;
+
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      const elapsedMs = Math.max(0, Date.now() - startedAtRef.current);
+      const payload =
+        currentExercise.exercise_type === "structure_ordering"
+          ? { ordered_tokens: orderedTokens, response_time_ms: elapsedMs }
+          : { selected_option_id: selectedOptionId || undefined, response_time_ms: elapsedMs };
+
+      const res = await lessonsApi.submitAttempt(lessonId, currentExercise.id, payload);
+      setLastResult(res);
+
+      if (
+        me?.preferences.haptic_feedback &&
+        typeof navigator !== "undefined" &&
+        "vibrate" in navigator
+      ) {
+        navigator.vibrate(res.is_correct ? 40 : [60, 40, 60]);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível validar sua resposta.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }, [
+    currentExercise,
+    canCheck,
+    isSubmitting,
+    lastResult,
+    orderedTokens,
+    selectedOptionId,
+    lessonId,
+    me?.preferences.haptic_feedback,
+  ]);
+
+  const handleNext = useCallback(async () => {
+    if (!lastResult || !currentExercise) return;
+
+    const wasCorrect = lastResult.is_correct;
+    const remaining = queue.slice(1);
+    const nextQueue = wasCorrect ? remaining : [...remaining, currentExercise];
+
+    setLastResult(null);
+    setSelectedOptionId(null);
+    setOrderedTokens([]);
+    startedAtRef.current = Date.now();
+
+    if (wasCorrect) {
+      setCompletedCount((prev) => prev + 1);
+    }
+
+    if (nextQueue.length === 0) {
+      setIsSubmitting(true);
+      try {
+        const summary = await lessonsApi.complete(lessonId);
+        setCompletion(summary);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Erro ao finalizar a lição.");
+      } finally {
+        setIsSubmitting(false);
+      }
+      setQueue([]);
+      return;
+    }
+
+    setQueue(nextQueue);
+  }, [lastResult, currentExercise, queue, lessonId]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        router.push("/learn");
+        return;
+      }
+
+      if (showIntro) {
         if (e.key === "Enter") {
-          handleNext();
+          e.preventDefault();
+          setShowIntro(false);
+        }
+        return;
+      }
+
+      if (lastResult) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          void handleNext();
         }
         return;
       }
 
       if (!currentExercise) return;
 
-      const keyNum = parseInt(e.key, 10);
-      if (keyNum >= 1 && keyNum <= currentExercise.options.length) {
-        setSelectedOptionId(currentExercise.options[keyNum - 1].id);
-      } else if (e.key === "Enter" && selectedOptionId) {
-        handleCheck();
+      if (currentExercise.exercise_type !== "structure_ordering") {
+        const num = parseInt(e.key, 10);
+        if (num >= 1 && num <= currentExercise.options.length) {
+          setSelectedOptionId(currentExercise.options[num - 1].id);
+          return;
+        }
+      }
+
+      if (e.key === "Enter" && canCheck) {
+        e.preventDefault();
+        void handleCheck();
       }
     };
 
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [currentExercise, selectedOptionId, feedbackStatus]);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showIntro, currentExercise, canCheck, lastResult, handleCheck, handleNext, router]);
 
-  const handleCheck = () => {
-    if (!selectedOptionId || !currentExercise) return;
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+        <LoadingState message="Carregando lição..." />
+      </div>
+    );
+  }
 
-    const selectedOption = currentExercise.options.find((o) => o.id === selectedOptionId);
-    if (selectedOption?.isCorrect) {
-      setFeedbackStatus("correct");
-      setEarnedXp((prev) => prev + 5);
-    } else {
-      setFeedbackStatus("incorrect");
-      setCurrentLives((prev) => Math.max(0, prev - 1));
-    }
-  };
+  if (error && !lesson) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 max-w-xl mx-auto space-y-6">
+        <ErrorState message={error} onRetry={() => void loadLesson()} />
+        <Link href="/learn" className={buttonVariants({ variant: "outline" })}>
+          Voltar para a trilha
+        </Link>
+      </div>
+    );
+  }
 
-  const handleNext = () => {
-    setFeedbackStatus("idle");
-    setSelectedOptionId(null);
-
-    if (currentExerciseIndex + 1 < exercises.length) {
-      setCurrentExerciseIndex((prev) => prev + 1);
-    } else {
-      setIsCompleted(true);
-    }
-  };
-
-  if (!lesson || exercises.length === 0) {
+  if (completion) {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 text-center">
-        <h2 className="text-2xl font-black text-slate-800 mb-2">Lição Prática ou em Construção</h2>
-        <p className="text-slate-600 mb-6 max-w-md">
-          Esta lição utiliza o módulo de câmera ou está sendo finalizada no currículo.
-        </p>
-        <Link href="/learn">
-          <Button variant="3d-primary">Voltar para a Trilha</Button>
-        </Link>
+        <div className="max-w-md w-full rounded-2xl border border-slate-200 bg-white p-8 space-y-6 shadow-sm">
+          <div className="w-16 h-16 rounded-2xl bg-emerald-600 text-white flex items-center justify-center mx-auto">
+            <CheckCircle2 className="w-9 h-9" aria-hidden="true" />
+          </div>
+          <div className="space-y-1">
+            <h1 className="text-2xl font-black text-slate-900">
+              {completion.passed ? "Lição concluída" : "Sessão finalizada"}
+            </h1>
+            <p className="text-sm text-slate-600">
+              {completion.passed
+                ? "Seu progresso, competência e revisão espaçada foram atualizados."
+                : `Você atingiu ${completion.score_percent}%. O domínio mínimo desta lição é ${completion.min_mastery_percent}%.`}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 text-left">
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
+              <span className="text-xs font-bold uppercase text-slate-500">Aproveitamento</span>
+              <p className="text-2xl font-black text-slate-900 mt-0.5">
+                {completion.score_percent}%
+              </p>
+            </div>
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
+              <span className="text-xs font-bold uppercase text-slate-500">Agendados SRS</span>
+              <p className="text-2xl font-black text-slate-900 mt-0.5">
+                {completion.scheduled_reviews}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2.5 pt-2">
+            {completion.next_lesson_id ? (
+              <Link
+                href={`/lesson/${completion.next_lesson_id}`}
+                className={cn(buttonVariants({ variant: "default", size: "lg" }), "w-full")}
+              >
+                Próxima lição
+              </Link>
+            ) : (
+              <Link href="/learn" className={cn(buttonVariants({ variant: "default", size: "lg" }), "w-full")}>
+                Voltar para a trilha
+              </Link>
+            )}
+            <Button
+              variant="outline"
+              size="default"
+              onClick={() => void loadLesson(true)}
+              className="w-full gap-2"
+            >
+              <RotateCcw className="w-4 h-4" aria-hidden="true" />
+              <span>Praticar novamente</span>
+            </Button>
+          </div>
+        </div>
       </div>
     );
   }
 
-  // Tela de Vitória / Conclusão
-  if (isCompleted) {
+  if (!lesson || !currentExercise) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 text-center animate-in zoom-in-95">
-        <div className="w-24 h-24 rounded-3xl bg-amber-400 text-white flex items-center justify-center text-5xl shadow-3d-accent mb-6 animate-bounce">
-          🏆
-        </div>
-        <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight mb-2">
-          Lição Concluída com Sucesso!
-        </h1>
-        <p className="text-slate-600 font-semibold mb-8 max-w-sm">
-          Parabéns! Você avançou na sua jornada de aprendizado em Libras.
-        </p>
-
-        <div className="grid grid-cols-2 gap-4 w-full max-w-xs mb-8">
-          <div className="p-4 rounded-2xl bg-indigo-50 border-2 border-indigo-200 text-center">
-            <span className="text-xs font-black text-indigo-700 uppercase block mb-1">XP Ganho</span>
-            <span className="text-2xl font-black text-indigo-900 flex items-center justify-center gap-1">
-              <Zap className="w-5 h-5 fill-indigo-600 text-indigo-600" />
-              +{lesson.xpReward + earnedXp}
-            </span>
-          </div>
-          <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-200 text-center">
-            <span className="text-xs font-black text-amber-700 uppercase block mb-1">Ofensiva</span>
-            <span className="text-2xl font-black text-amber-900 flex items-center justify-center gap-1">
-              🔥 13 Dias
-            </span>
-          </div>
-        </div>
-
-        <Link href="/learn" className="w-full max-w-xs">
-          <Button variant="3d-success" size="lg" className="w-full text-lg">
-            Continuar na Trilha
-          </Button>
-        </Link>
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 max-w-xl mx-auto">
+        <EmptyState
+          title="Nenhum exercício disponível nesta lição"
+          description="Os exercícios desta lição ainda estão em preparação ou validação."
+          action={
+            <Link href="/learn" className={buttonVariants({ variant: "default" })}>
+              Voltar para a trilha
+            </Link>
+          }
+        />
       </div>
     );
   }
 
-  const selectedOption = currentExercise.options.find((o) => o.id === selectedOptionId);
+  if (showIntro) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6">
+        <div className="max-w-xl w-full rounded-2xl border border-slate-200 bg-white p-8 space-y-5 shadow-sm">
+          <div className="flex items-center gap-2 text-indigo-700 text-xs font-bold uppercase tracking-wider">
+            <BookOpen className="w-4 h-4" aria-hidden="true" />
+            <span>Introdução da Lição</span>
+          </div>
+          <h1 className="text-2xl font-black text-slate-900">{lesson.title}</h1>
+          {lesson.introduction && (
+            <p className="text-sm text-slate-700 leading-relaxed">{lesson.introduction}</p>
+          )}
+          {lesson.explanation && (
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-700">
+              {lesson.explanation}
+            </div>
+          )}
+          <div className="flex items-center justify-between pt-2">
+            <Link href="/learn" className={buttonVariants({ variant: "outline" })}>
+              Voltar
+            </Link>
+            <Button variant="default" size="lg" onClick={() => setShowIntro(false)}>
+              Iniciar atividades ({initialCount})
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const progressPercent =
+    initialCount > 0 ? Math.min(100, Math.round((completedCount / initialCount) * 100)) : 0;
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-between select-none">
-      {/* Barra Superior do Player */}
-      <header className="h-20 border-b border-slate-200 bg-white px-4 sm:px-8 flex items-center justify-between gap-6 max-w-5xl mx-auto w-full">
+    <div className="min-h-screen bg-slate-50 flex flex-col justify-between">
+      <header className="h-16 border-b border-slate-200 bg-white px-4 sm:px-8 flex items-center justify-between gap-4 max-w-5xl mx-auto w-full">
         <Link
           href="/learn"
-          className="text-slate-400 hover:text-slate-700 p-2 rounded-xl hover:bg-slate-100 transition-colors"
-          title="Sair da lição"
+          className="text-slate-600 hover:text-slate-900 p-2 rounded-lg hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+          aria-label="Sair da lição"
         >
-          <X className="w-6 h-6 stroke-[3]" />
+          <X className="w-5 h-5" aria-hidden="true" />
         </Link>
 
-        {/* Barra de Progresso Contínua */}
         <div className="flex-1 max-w-xl">
-          <Progress value={progressPercent} className="h-4 bg-slate-100" />
+          <Progress
+            value={progressPercent}
+            className="h-3 bg-slate-200"
+            aria-label={`Progresso da lição: ${progressPercent}%`}
+          />
         </div>
 
-        {/* Vidas restantes */}
-        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-rose-50 border border-rose-200 font-extrabold text-rose-700 text-sm">
-          <Heart className="w-4 h-4 fill-rose-500 text-rose-500" />
-          <span>{currentLives}</span>
-        </div>
+        <span className="text-xs font-bold text-slate-600 tabular-nums">
+          {completedCount}/{initialCount}
+        </span>
       </header>
 
-      {/* Conteúdo Central da Lição */}
-      <main className="flex-1 max-w-3xl mx-auto w-full px-4 py-6 sm:py-8 flex flex-col justify-center">
-        {/* Enunciado da Questão */}
-        <div className="mb-6">
-          <span className="text-xs font-black uppercase text-indigo-600 tracking-wider">
-            Questão {currentExerciseIndex + 1} de {exercises.length}
+      <main id="main-content" className="flex-1 max-w-3xl mx-auto w-full px-4 py-6 sm:py-8 space-y-6">
+        {error && <ErrorState message={error} />}
+
+        <div>
+          <span className="text-xs font-bold uppercase text-indigo-700 tracking-wider">
+            {lesson.title}
           </span>
-          <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mt-1">
+          <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-1">
             {currentExercise.prompt}
-          </h2>
+          </h1>
         </div>
 
-        {/* Área de Visualização do Sinal em Libras */}
-        <div className="w-full rounded-3xl bg-slate-900 border-2 border-slate-800 shadow-md overflow-hidden mb-6 relative aspect-video flex flex-col items-center justify-center text-white">
-          <div className="text-6xl mb-2 animate-bounce">🤟</div>
-          <p className="text-xl font-black text-white tracking-wider">
-            {currentExercise.signGloss || "DEMONSTRAÇÃO EM LIBRAS"}
-          </p>
-          <span className="text-xs text-indigo-200 font-medium">
-            Observação de parâmetros: Configuração de Mão e Orientação
-          </span>
+        {currentExercise.media_url && (
+          <SignVideoPlayer
+            src={currentExercise.media_url}
+            caption={
+              me?.preferences.show_gloss_captions && currentExercise.sign_gloss
+                ? `Glosa: ${currentExercise.sign_gloss}`
+                : undefined
+            }
+            defaultSpeed={me?.preferences.default_video_speed || 1}
+            enableSpaceToggle
+          />
+        )}
 
-          {/* Controles do Vídeo */}
-          <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-xs font-bold bg-black/40 backdrop-blur-md px-3 py-2 rounded-2xl">
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded-lg bg-indigo-600 text-white text-[11px]">
-                Loop Ativo
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-slate-300">Velocidade:</span>
-              {[0.5, 0.75, 1.0].map((speed) => (
-                <button
-                  key={speed}
-                  onClick={() => setPlaybackSpeed(speed)}
-                  className={cn(
-                    "px-2 py-0.5 rounded-lg transition-colors",
-                    playbackSpeed === speed
-                      ? "bg-white text-slate-900"
-                      : "text-slate-300 hover:text-white"
-                  )}
-                >
-                  {speed}x
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Alternativas de Resposta */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5" role="radiogroup">
-          {currentExercise.options.map((option, idx) => {
-            const isSelected = selectedOptionId === option.id;
-            const shortcutNum = idx + 1;
-
-            return (
-              <button
-                key={option.id}
-                onClick={() => {
-                  if (feedbackStatus === "idle") {
-                    setSelectedOptionId(option.id);
-                  }
-                }}
-                disabled={feedbackStatus !== "idle"}
-                role="radio"
-                aria-checked={isSelected}
-                className={cn(
-                  "p-4 rounded-2xl border-2 text-left font-bold transition-all relative flex items-center justify-between select-none active:translate-y-1",
-                  isSelected
-                    ? "bg-indigo-50 border-indigo-600 border-b-4 text-indigo-950 shadow-sm"
-                    : "bg-white border-slate-200 border-b-4 text-slate-800 hover:bg-slate-50 hover:border-slate-300"
-                )}
-              >
-                <div className="flex items-center gap-3">
-                  <span
-                    className={cn(
-                      "w-7 h-7 rounded-xl flex items-center justify-center text-xs font-black shrink-0 border",
-                      isSelected
-                        ? "bg-indigo-600 text-white border-indigo-600"
-                        : "bg-slate-100 text-slate-500 border-slate-200"
-                    )}
-                  >
-                    {shortcutNum}
-                  </span>
-                  <span className="text-base leading-snug">{option.text}</span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
+        <ExerciseRenderer
+          exercise={currentExercise}
+          disabled={Boolean(lastResult) || isSubmitting}
+          selectedOptionId={selectedOptionId}
+          onSelectOption={setSelectedOptionId}
+          orderedTokens={orderedTokens}
+          onChangeTokens={setOrderedTokens}
+        />
       </main>
 
-      {/* Barra Inferior com Botão Verificar */}
-      <footer className="h-24 border-t border-slate-200 bg-white px-6 flex items-center justify-between max-w-5xl mx-auto w-full">
-        <div className="text-xs font-bold text-slate-400 hidden sm:block">
-          Dica: Pressione as teclas 1, 2, 3 ou 4 e tecle Enter
-        </div>
+      <footer className="h-20 border-t border-slate-200 bg-white px-6 flex items-center justify-between max-w-5xl mx-auto w-full">
+        <p className="text-xs font-medium text-slate-500 hidden sm:block">
+          Atalhos: teclas 1 a 4 para alternativas, Espaço para pausar o vídeo, Enter para confirmar e Esc para sair.
+        </p>
 
-        <div className="ml-auto w-full sm:w-auto">
-          <Button
-            onClick={handleCheck}
-            disabled={!selectedOptionId || feedbackStatus !== "idle"}
-            variant="3d-primary"
-            size="lg"
-            className="w-full sm:w-auto min-w-[200px]"
-          >
-            Verificar Resposta
-          </Button>
-        </div>
+        <Button
+          onClick={() => void handleCheck()}
+          disabled={!canCheck || Boolean(lastResult) || isSubmitting}
+          variant="default"
+          size="lg"
+          className="ml-auto w-full sm:w-auto min-w-[200px]"
+        >
+          {isSubmitting ? "Verificando..." : "Verificar resposta"}
+        </Button>
       </footer>
 
-      {/* Banner Flutuante de Feedback Pós-Resposta */}
       <FeedbackBanner
         status={feedbackStatus}
-        explanation={selectedOption?.explanation}
-        onContinue={handleNext}
+        explanation={lastResult?.feedback_explanation}
+        signGloss={lastResult?.sign_gloss}
+        onContinue={() => void handleNext()}
       />
     </div>
   );

@@ -32,3 +32,6 @@ next-env.d.ts
 # OS
 .DS_Store
 Thumbs.db
+
+# Local dev runner state (PIDs, logs, compiled dev binary)
+/.sinaliza/

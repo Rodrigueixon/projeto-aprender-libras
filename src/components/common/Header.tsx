@@ -1,34 +1,35 @@
 import React from "react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { BrandMark } from "@/components/common/BrandMark";
 
 export function Header() {
   return (
-    <header className="sticky top-0 z-30 flex h-20 w-full items-center justify-between border-b border-slate-200 bg-white/90 px-6 md:px-12 backdrop-blur-md">
-      <Link href="/" className="flex items-center gap-3 group">
-        <div className="w-12 h-12 rounded-2xl bg-indigo-600 flex items-center justify-center text-white shadow-3d-primary text-2xl group-hover:scale-105 transition-transform">
-          🤟
-        </div>
+    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-slate-200 bg-white/95 px-6 md:px-12 backdrop-blur-sm">
+      <Link href="/" className="flex items-center gap-3">
+        <BrandMark />
         <div>
-          <span className="text-2xl font-black text-indigo-950 tracking-tight block leading-none">
+          <span className="text-xl font-black text-slate-900 tracking-tight block leading-none">
             Sinaliza
           </span>
-          <span className="text-xs font-bold text-indigo-600 uppercase tracking-widest">
-            Aprenda Libras
+          <span className="text-[11px] font-bold text-indigo-700 uppercase tracking-wider">
+            Aprendizagem de Libras
           </span>
         </div>
       </Link>
 
-      <nav className="flex items-center gap-3">
-        <Link href="/login">
-          <Button variant="outline" size="sm">
-            Entrar
-          </Button>
+      <nav className="flex items-center gap-3" aria-label="Navegação pública">
+        <Link
+          href="/courses"
+          className="hidden sm:inline-flex text-sm font-semibold text-slate-700 hover:text-indigo-700 px-3 py-2 rounded-xl"
+        >
+          Cursos
         </Link>
-        <Link href="/register">
-          <Button variant="3d-primary" size="sm">
-            Começar Grátis
-          </Button>
+        <Link href="/login" className={buttonVariants({ variant: "outline", size: "sm" })}>
+          Entrar
+        </Link>
+        <Link href="/register" className={buttonVariants({ variant: "default", size: "sm" })}>
+          Criar conta
         </Link>
       </nav>
     </header>

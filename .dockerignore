@@ -1,0 +1,15 @@
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+node_modules
+.next
+out
+coverage
+backend
+docs
+.agents
+e2e
+playwright-report
+test-results

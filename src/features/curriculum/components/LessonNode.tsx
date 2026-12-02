@@ -1,85 +1,99 @@
 import React from "react";
 import Link from "next/link";
-import { Check, Lock, Play, Star, Trophy } from "lucide-react";
-import { Lesson, LessonStatus } from "@/types/curriculum.types";
+import { Award, Check, Lock, Play } from "lucide-react";
+import type { LessonSummary } from "@/types/api.types";
 import { cn } from "@/lib/utils";
 
 interface LessonNodeProps {
-  lesson: Lesson;
-  index: number;
+  lesson: LessonSummary;
 }
 
-export function LessonNode({ lesson, index }: LessonNodeProps) {
-  const isAvailable = lesson.status === "available";
+export function LessonNode({ lesson }: LessonNodeProps) {
+  const isAvailable = lesson.status === "available" || lesson.status === "in_progress";
   const isCompleted = lesson.status === "completed";
   const isLocked = lesson.status === "locked";
-  const isCheckpoint = lesson.lessonType === "checkpoint";
+  const isCheckpoint = lesson.lesson_type === "checkpoint";
 
-  // Deslocamento horizontal suave para criar o efeito zigue-zague da trilha
-  const horizontalOffsets = ["translate-x-0", "translate-x-8", "-translate-x-8", "translate-x-4", "-translate-x-4"];
-  const offsetClass = horizontalOffsets[index % horizontalOffsets.length];
+  const statusLabel = isCompleted
+    ? "Concluída"
+    : isAvailable
+    ? "Disponível"
+    : "Bloqueada";
 
-  const nodeContent = (
-    <div className={cn("relative flex flex-col items-center group", offsetClass)}>
-      {/* Balão do Mascote sobre o nó ativo */}
-      {isAvailable && (
-        <div className="absolute -top-12 z-20 animate-bounce bg-indigo-600 text-white font-extrabold text-xs px-3.5 py-1.5 rounded-2xl shadow-md border-b-2 border-indigo-900 flex items-center gap-1.5 whitespace-nowrap">
-          <span>🐵 Comece aqui!</span>
-          <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-indigo-600 rotate-45" />
+  const icon = isLocked ? (
+    <Lock className="w-5 h-5" aria-hidden="true" />
+  ) : isCompleted ? (
+    <Check className="w-6 h-6 stroke-[2.5]" aria-hidden="true" />
+  ) : isCheckpoint ? (
+    <Award className="w-6 h-6" aria-hidden="true" />
+  ) : (
+    <Play className="w-5 h-5 fill-current ml-0.5" aria-hidden="true" />
+  );
+
+  const cardClasses = cn(
+    "w-full flex items-center gap-4 p-4 rounded-xl border transition-colors text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500",
+    isCompleted && "bg-white border-emerald-200 hover:border-emerald-400",
+    isAvailable && "bg-indigo-50/70 border-indigo-300 hover:border-indigo-500",
+    isLocked && "bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed"
+  );
+
+  const badgeClasses = cn(
+    "w-12 h-12 rounded-xl flex items-center justify-center shrink-0",
+    isCompleted && "bg-emerald-600 text-white",
+    isAvailable && !isCheckpoint && "bg-indigo-600 text-white",
+    isAvailable && isCheckpoint && "bg-amber-600 text-white",
+    isLocked && "bg-slate-200 text-slate-500"
+  );
+
+  const content = (
+    <>
+      <div className={badgeClasses}>{icon}</div>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="font-bold text-slate-900 text-sm sm:text-base truncate">
+            {lesson.title}
+          </h3>
+          <span
+            className={cn(
+              "text-xs font-bold px-2.5 py-0.5 rounded-lg shrink-0",
+              isCompleted && "bg-emerald-50 text-emerald-800 border border-emerald-200",
+              isAvailable && "bg-indigo-100 text-indigo-800",
+              isLocked && "bg-slate-200 text-slate-600"
+            )}
+          >
+            {statusLabel}
+          </span>
         </div>
-      )}
-
-      {/* Botão circular do nó */}
-      <button
-        disabled={isLocked}
-        aria-label={`${lesson.title} - ${isCompleted ? "Concluída" : isAvailable ? "Disponível" : "Bloqueada"}`}
-        className={cn(
-          "w-20 h-20 rounded-full flex items-center justify-center transition-all select-none relative",
-          // Concluído (Esmeralda)
-          isCompleted &&
-            "bg-emerald-500 border-b-6 border-emerald-700 text-white shadow-3d-success hover:bg-emerald-600 active:translate-y-1 active:border-b-2",
-          // Disponível / Atual (Índigo com anel pulsante)
-          isAvailable &&
-            "bg-indigo-600 border-b-6 border-indigo-900 text-white shadow-3d-primary ring-4 ring-indigo-300 ring-offset-2 animate-pulse hover:bg-indigo-700 active:translate-y-1 active:border-b-2 scale-105",
-          // Bloqueado (Cinza)
-          isLocked &&
-            "bg-slate-200 border-b-6 border-slate-300 text-slate-400 cursor-not-allowed opacity-80",
-          // Checkpoint / Prova (Dourado/Âmbar)
-          isCheckpoint && !isLocked &&
-            "bg-amber-500 border-b-6 border-amber-700 text-white shadow-3d-accent hover:bg-amber-600"
-        )}
-      >
-        {isCompleted && <Check className="w-9 h-9 stroke-[3]" />}
-        {isAvailable && <Play className="w-8 h-8 fill-current ml-1" />}
-        {isLocked && <Lock className="w-7 h-7" />}
-        {isCheckpoint && !isLocked && <Trophy className="w-9 h-9" />}
-      </button>
-
-      {/* Rótulo da Lição abaixo do nó */}
-      <div className="mt-2.5 text-center max-w-[140px]">
-        <p
-          className={cn(
-            "text-sm font-extrabold tracking-tight leading-tight",
-            isAvailable ? "text-indigo-950 font-black" : "text-slate-700",
-            isLocked && "text-slate-400"
-          )}
-        >
-          {lesson.title}
+        <p className="text-xs text-slate-600 mt-0.5 line-clamp-2">
+          {lesson.description}
         </p>
-        <span className="text-[11px] font-bold text-amber-600">
-          +{lesson.xpReward} XP
-        </span>
+        <p className="text-[11px] font-semibold text-slate-500 mt-1">
+          {lesson.estimated_minutes} min
+          {isCompleted ? ` • Melhor aproveitamento: ${lesson.best_score_percent}%` : ""}
+        </p>
       </div>
-    </div>
+    </>
   );
 
   if (isLocked) {
-    return nodeContent;
+    return (
+      <div
+        className={cardClasses}
+        aria-disabled="true"
+        aria-label={`${lesson.title} - ${statusLabel}`}
+      >
+        {content}
+      </div>
+    );
   }
 
   return (
-    <Link href={`/lesson/${lesson.id}`} className="cursor-pointer">
-      {nodeContent}
+    <Link
+      href={`/lesson/${lesson.id}`}
+      className={cardClasses}
+      aria-label={`${lesson.title} - ${statusLabel}`}
+    >
+      {content}
     </Link>
   );
 }

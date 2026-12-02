@@ -1,0 +1,11 @@
+DROP TABLE IF EXISTS content_publication_history;
+DROP TABLE IF EXISTS user_study_days;
+DROP TABLE IF EXISTS user_review_items;
+DROP TABLE IF EXISTS user_competency_mastery;
+DROP TABLE IF EXISTS user_exercise_attempts;
+DROP TABLE IF EXISTS user_lesson_progress;
+DROP TABLE IF EXISTS exercise_options;
+DROP TABLE IF EXISTS exercises;
+DROP TABLE IF EXISTS media_assets;
+DROP TABLE IF EXISTS libras_sign_metadata;
+DROP TABLE IF EXISTS dictionary_entries;

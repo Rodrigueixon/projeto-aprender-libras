@@ -1,95 +1,37 @@
-# 🤟 Sinaliza — Plataforma Gamificada para Ensino de Libras
+# Sinaliza — Conectando Mundos pelas Mãos
 
-[![Next.js](https://img.shields.io/badge/Next.js-15.5-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-38B2AC?style=for-the-badge&logo=tailwind-css)](https://tailwindcss.com/)
-[![Supabase](https://img.shields.io/badge/Supabase-Database%20%26%20Auth-3ECF8E?style=for-the-badge&logo=supabase)](https://supabase.com/)
-[![Acessibilidade](https://img.shields.io/badge/WCAG%202.1-N%C3%ADvel%20AA-success?style=for-the-badge)](https://www.w3.org/WAI/standards-guidelines/wcag/)
-
-> **"Conectando Mundos pelas Mãos"**  
-> Aplicação web educacional inspirada na microaprendizagem gamificada do Duolingo, projetada especificamente para o ensino da Língua Brasileira de Sinais (Libras), com identidade própria, acessibilidade nativa e respeito irrestrito aos parâmetros linguísticos da língua.
+Plataforma educacional visual-first, acessível e multi-curso dedicada ao ensino estruturado da **Língua Brasileira de Sinais (Libras)** (Lei Federal nº 10.436/2002 e Decreto nº 5.626/2005).
 
 ---
 
-## 🎯 Sobre o Projeto
+## 1. Visão Geral e Princípios
 
-A Libras é uma língua viva, natural e de modalidade espaço-visual, oficializada pela **Lei Federal nº 10.436/2002** e regulamentada pelo **Decreto nº 5.626/2005**. Ela **não é** mero "Português Sinalizado" ou mímica: possui léxico, morfologia e sintaxe autônomas baseadas no espaço tridimensional.
-
-O **Sinaliza** foi arquitetado sob os **Cinco Parâmetros Fonológicos Quíntuplos da Libras**:
-1. **Configuração de Mão (CM):** Forma adotada pelos dedos e mão.
-2. **Ponto de Articulação (PA):** Local no corpo ou espaço neutro onde o sinal se realiza.
-3. **Movimento (M):** Direção, trajetória e dinâmica.
-4. **Orientação da Palma (O):** Direcionamento espacial da palma da mão.
-5. **Expressões Não-Manuais (ENM):** Movimentos faciais e corporais distintivos obrigatórios.
+- **Foco absoluto em aprendizagem:** sem vidas limitantes, moedas, loja, rankings, ligas, mascotes, rede social ou emojis.
+- **Rigor linguístico da Libras:** estruturado sobre os 5 parâmetros fonológicos (Configuração de Mão, Ponto de Articulação, Movimento, Orientação da Palma e Expressões Não Manuais), organização espacial, contexto comunicativo e variações regionais. Nenhum conteúdo não validado é publicado como material oficial.
+- **Acessibilidade nativa (WCAG 2.2 AA):** 100% operável sem dependência de áudio, navegação completa por teclado, alto contraste e movimento reduzido configuráveis e persistidos.
+- **Multi-curso:** inicia por Libras com estrutura preparada para múltiplos cursos.
 
 ---
 
-## 🚀 Tecnologias Utilizadas
+## 2. Arquitetura
 
-- **Framework Web:** [Next.js](https://nextjs.org/) (App Router, React Server Components e Server Actions)
-- **Linguagem:** [TypeScript](https://www.typescriptlang.org/) (Tipagem estrita e segura)
-- **Estilização:** [Tailwind CSS](https://tailwindcss.com/) (Design System customizado com botões táteis 3D)
-- **Componentes Base:** [shadcn/ui](https://ui.shadcn.com/)
-- **Backend & Autenticação:** [Supabase](https://supabase.com/) (`@supabase/ssr` com cookies seguros `HttpOnly` e Row Level Security - RLS)
-- **Validações:** [Zod](https://zod.dev/) e [React Hook Form](https://react-hook-form.com/)
-- **Ícones:** [Lucide React](https://lucide.dev/)
-
----
-
-## 🗺️ Estrutura de Rotas e Páginas
-
-| Rota | Descrição |
-|---|---|
-| `/` | **Landing Page:** Apresentação do produto, valores de inclusão e chamada para ação |
-| `/learn` | **Trilha de Aprendizagem:** Visual em zigue-zague com cartões de unidade e nós de lição com estados dinâmicos |
-| `/lesson/[id]` | **Player Interativo:** Exibição do sinal em vídeo, atalhos de teclado (1-4 e Enter), feedback visual imediato e tela de vitória |
-| `/dashboard` | **Painel Principal:** Resumo de ofensiva, XP, vidas, metas diárias e progresso geral |
-| `/progress` | **Acompanhamento:** Histórico semanal da ofensiva, taxa de acerto e vocabulário dominado |
-| `/achievements` | **Conquistas:** Galeria de medalhas e insígnias desbloqueáveis por mérito |
-| `/profile` | **Perfil:** Nível do estudante, avatar e configurações de acessibilidade |
-| `/login` e `/register` | **Autenticação:** Telas de acesso e cadastro com segurança |
+- **Frontend:** Next.js 15 (App Router), React 19, TypeScript estrito, Tailwind CSS e shadcn/ui (`src/`). Não acessa tabelas de negócio diretamente.
+- **Backend de Negócio:** serviço independente em **Go** (`backend/`) usando `net/http`, `chi/v5`, `pgx/v5`, `log/slog`, rate limiting e erros padronizados RFC 7807.
+- **Banco de Dados:** PostgreSQL 16 exclusivo do backend Go, com migrations SQL versionadas (`backend/migrations/`).
+- **Contrato de API:** REST API JSON versionada em `/api/v1` documentada em [backend/api/openapi.yaml](./backend/api/openapi.yaml).
+- **Identidade:** Supabase Auth exclusivamente para autenticação de identidade (`supabase.auth.*`), com validação criptográfica de JWT (JWKS/HS256) e controle de papéis (RBAC: `student`, `instructor`, `admin`) no backend Go.
+- **Armazenamento Audiovisual:** solução compatível com S3 (MinIO local em Docker; Cloudflare R2 ou AWS S3 + CDN em produção).
 
 ---
 
-## 🎮 Mecânicas de Gamificação e Inclusão
-
-- **Vidas / Corações:** Sistema de 5 vidas com regeneração temporal (4h) e possibilidade de recarga por treino prático.
-- **Ofensiva Diária (*Streak*):** Fogo aceso computado com base em dias consecutivos de dedicação.
-- **Pontos de Experiência (XP):** Recompensas dinâmicas proporcionais à complexidade da lição.
-- **100% Livre de Dependência de Áudio:** Todo feedback possui correspondentes visuais inequívocos (cores, ícones, banners textuais e vibração háptica em dispositivos móveis).
-- **Mascote Tico:** O macaco-prego guia da plataforma, incentivando os estudos e comemorando vitórias.
-
----
-
-## 📁 Estrutura do Código-Fonte
-
-```
-projeto-aprender-libras/
-├── docs/                              # Documentos de engenharia e planejamento
-│   ├── PLANEJAMENTO_SISTEMA_LIBRAS.md # Requisitos funcionais, não funcionais e casos de uso
-│   ├── ARQUITETURA_TECNICA_LIBRAS.md  # DER, diagramas de arquitetura e segurança RLS
-│   └── DESIGN_SYSTEM_E_UI_UX.md       # Identidade visual, tokens de cor e padrões táteis
-├── src/
-│   ├── app/                           # Rotas do Next.js App Router
-│   ├── components/                    # Componentes UI (botões 3D, avatar, progress, etc.)
-│   ├── features/                      # Módulos funcionais (curriculum, lesson-player, etc.)
-│   ├── services/                      # Clientes Supabase e camada mock pedagógica
-│   ├── types/                         # Interfaces TypeScript (database, curriculum, etc.)
-│   └── lib/                           # Utilitários globais (cn)
-├── tailwind.config.ts                 # Configuração do Design System
-├── tsconfig.json                      # Configuração estrita do TypeScript
-└── package.json
-```
-
----
-
-## 🛠️ Como Executar o Projeto Localmente
+## 3. Instalação e Desenvolvimento Local
 
 ### Pré-requisitos
-- [Node.js](https://nodejs.org/) (versão 18+ ou 20+ LTS recomendada)
-- Gerenciador de pacotes `npm` ou `pnpm`
+- Node.js 20+ e npm
+- Go 1.24+
+- Docker e Docker Compose
 
-### Passo a Passo
+### Passo a Passo Completo
 
 1. **Clone o repositório:**
    ```bash
@@ -97,27 +39,117 @@ projeto-aprender-libras/
    cd projeto-aprender-libras
    ```
 
-2. **Instale as dependências:**
+2. **Suba PostgreSQL 16 e MinIO via Docker:**
    ```bash
-   npm install
+   docker compose up -d
    ```
 
-3. **Configure as variáveis de ambiente:**
-   Copie o arquivo de exemplo e preencha suas chaves caso utilize o Supabase:
+3. **Aplique as migrations SQL versionadas no PostgreSQL:**
+   ```bash
+   for f in backend/migrations/*.up.sql; do
+     docker exec -i sinaliza-postgres psql -v ON_ERROR_STOP=1 -U sinaliza -d sinaliza < "$f"
+   done
+   ```
+
+4. **Configure e execute o Backend Go (`/api/v1`):**
+   ```bash
+   cd backend
+   cp .env.example .env
+   set -a && source .env && set +a
+   go run ./cmd/api
+   ```
+   Verifique a saúde do backend:
+   - `GET http://localhost:8080/healthz`
+   - `GET http://localhost:8080/readyz`
+   - `GET http://localhost:8080/api/v1/version`
+
+5. **Configure e execute o Frontend Next.js (em outro terminal, na raiz do repositório):**
    ```bash
    cp .env.example .env.local
-   ```
-
-4. **Inicie o servidor de desenvolvimento:**
-   ```bash
+   # Preencha NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY do seu projeto Supabase Auth
+   npm ci
    npm run dev
    ```
+   Acesse `http://localhost:3000`.
 
-5. **Abra no navegador:**
-   Acesse [http://localhost:3000](http://localhost:3000) para explorar a aplicação.
+### Execução Completa em Containers (Opcional)
+```bash
+docker compose --profile full up --build
+```
 
 ---
 
-## 📄 Licença e Finalidade Acadêmica
+## 4. Rotas Principais da Aplicação
 
-Projeto desenvolvido para fins educacionais e acadêmicos no curso de Ciência da Computação, focado em Tecnologias Assistivas, Interação Humano-Computador (IHC) e Gamificação.
+| Rota | Público / Acesso | Descrição |
+|---|---|---|
+| `/` | Público | Apresentação institucional e acesso ao catálogo |
+| `/courses` e `/courses/[slug]` | Público / Auth | Catálogo multi-curso, objetivos, unidades e matrícula |
+| `/login` e `/register` | Público | Autenticação real (Supabase Auth + Zod + React Hook Form) |
+| `/learn` | Autenticado | Trilha de aprendizagem, "Continuar de onde parou" e alertas de revisão |
+| `/lesson/[id]` | Autenticado | Player visual de vídeo em Libras, exercícios extensíveis e retomada real |
+| `/dictionary` | Autenticado | Dicionário visual com busca, categoria, filtros CM/PA e ficha de validação |
+| `/review` | Autenticado | Sessão de revisão espaçada (SM-2 transparente priorizando dificuldades) |
+| `/progress` | Autenticado | Domínio real por unidade, sinais dominados, precisão recente e histórico |
+| `/profile` | Autenticado | Dados pessoais, meta diária e preferências persistidas de acessibilidade |
+| `/studio` | `instructor` / `admin` | Gestão de cursos, fluxo editorial (`rascunho -> em_revisao -> validado -> publicado -> arquivado`) e histórico |
+
+---
+
+## 5. Testes e Verificação de Qualidade
+
+### Backend Go
+```bash
+cd backend
+gofmt -l .
+go vet ./...
+DATABASE_URL="postgres://sinaliza:sinaliza_dev_password@localhost:5432/sinaliza?sslmode=disable" go test -race -v ./...
+```
+
+### Frontend Next.js
+```bash
+npx tsc --noEmit
+npm run lint
+npm run build
+```
+
+### Testes E2E (Playwright — CI/Staging)
+Configuração pronta em `playwright.config.ts` e `e2e/smoke.spec.ts`.
+
+---
+
+## 6. Documentação Completa
+
+- **Governança de Agentes e Fluxo:** [AGENTS.md](./AGENTS.md) e [docs/FLUXO_DE_TRABALHO_E_ORQUESTRACAO.md](./docs/FLUXO_DE_TRABALHO_E_ORQUESTRACAO.md)
+- **Arquitetura e ADRs:**
+  - [docs/architecture/ARCHITECTURE.md](./docs/architecture/ARCHITECTURE.md)
+  - [docs/architecture/ADR-001-BACKEND-GO.md](./docs/architecture/ADR-001-BACKEND-GO.md)
+  - [docs/architecture/ADR-002-AUTHENTICATION.md](./docs/architecture/ADR-002-AUTHENTICATION.md)
+  - [docs/architecture/ADR-003-DATABASE.md](./docs/architecture/ADR-003-DATABASE.md)
+  - [docs/architecture/ADR-004-MEDIA-STORAGE.md](./docs/architecture/ADR-004-MEDIA-STORAGE.md)
+  - [docs/architecture/ADR-005-DEPLOYMENT.md](./docs/architecture/ADR-005-DEPLOYMENT.md)
+  - [docs/architecture/API_CONTRACT.md](./docs/architecture/API_CONTRACT.md)
+  - [docs/architecture/DATA_MODEL.md](./docs/architecture/DATA_MODEL.md)
+  - [docs/architecture/PERMISSIONS.md](./docs/architecture/PERMISSIONS.md)
+- **Produto:**
+  - [docs/product/PRODUCT_SPECIFICATION.md](./docs/product/PRODUCT_SPECIFICATION.md)
+  - [docs/product/USER_JOURNEYS.md](./docs/product/USER_JOURNEYS.md)
+  - [docs/product/FUNCTIONAL_REQUIREMENTS.md](./docs/product/FUNCTIONAL_REQUIREMENTS.md)
+  - [docs/product/NON_FUNCTIONAL_REQUIREMENTS.md](./docs/product/NON_FUNCTIONAL_REQUIREMENTS.md)
+  - [docs/product/FEATURE_PRIORITIZATION.md](./docs/product/FEATURE_PRIORITIZATION.md)
+- **Modelo Educacional e Libras:**
+  - [docs/education/CURRICULUM.md](./docs/education/CURRICULUM.md)
+  - [docs/education/LEARNING_METHODOLOGY.md](./docs/education/LEARNING_METHODOLOGY.md)
+  - [docs/education/EXERCISE_TYPES.md](./docs/education/EXERCISE_TYPES.md)
+  - [docs/education/CONTENT_VALIDATION.md](./docs/education/CONTENT_VALIDATION.md)
+  - [docs/education/SPACED_REPETITION_ALGORITHM.md](./docs/education/SPACED_REPETITION_ALGORITHM.md)
+- **Qualidade, Segurança e Operação:**
+  - [docs/quality/FINAL_QUALITY_AUDIT.md](./docs/quality/FINAL_QUALITY_AUDIT.md)
+  - [docs/operations/DEPLOYMENT_AND_ENVIRONMENTS.md](./docs/operations/DEPLOYMENT_AND_ENVIRONMENTS.md)
+  - [docs/AUDITORIA_INICIAL_E_ROADMAP.md](./docs/AUDITORIA_INICIAL_E_ROADMAP.md)
+
+---
+
+## 7. Licença e Finalidade Acadêmica
+
+Projeto desenvolvido para fins educacionais e acadêmicos no curso de Ciência da Computação, dedicado ao ensino acessível e respeitoso da Língua Brasileira de Sinais (Libras).

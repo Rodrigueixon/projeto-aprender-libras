@@ -1,11 +1,12 @@
 import React from "react";
-import { CheckCircle2, XCircle, ArrowRight, Lightbulb } from "lucide-react";
+import { CheckCircle2, XCircle, ArrowRight, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 interface FeedbackBannerProps {
   status: "idle" | "correct" | "incorrect";
   explanation?: string;
+  signGloss?: string;
   onContinue: () => void;
   className?: string;
 }
@@ -13,6 +14,7 @@ interface FeedbackBannerProps {
 export function FeedbackBanner({
   status,
   explanation,
+  signGloss,
   onContinue,
   className,
 }: FeedbackBannerProps) {
@@ -22,10 +24,10 @@ export function FeedbackBanner({
 
   return (
     <div
-      role="alert"
+      role="status"
       aria-live="polite"
       className={cn(
-        "fixed bottom-0 left-0 right-0 z-50 p-4 sm:p-6 border-t-4 transition-all duration-300 animate-in slide-in-from-bottom",
+        "fixed bottom-0 left-0 right-0 z-50 p-4 sm:p-6 border-t-2 transition-colors",
         isCorrect
           ? "bg-emerald-50 border-emerald-500 text-emerald-950"
           : "bg-rose-50 border-rose-500 text-rose-950",
@@ -33,34 +35,39 @@ export function FeedbackBanner({
       )}
     >
       <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="flex items-start gap-4 w-full">
+        <div className="flex items-start gap-3.5 w-full">
           <div
             className={cn(
-              "w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-sm",
+              "w-11 h-11 rounded-xl flex items-center justify-center shrink-0",
               isCorrect
-                ? "bg-emerald-500 text-white shadow-3d-success"
-                : "bg-rose-500 text-white shadow-3d-danger"
+                ? "bg-emerald-600 text-white"
+                : "bg-rose-600 text-white"
             )}
           >
             {isCorrect ? (
-              <CheckCircle2 className="w-7 h-7" />
+              <CheckCircle2 className="w-6 h-6" aria-hidden="true" />
             ) : (
-              <XCircle className="w-7 h-7" />
+              <XCircle className="w-6 h-6" aria-hidden="true" />
             )}
           </div>
 
           <div className="flex-1 space-y-1">
-            <h3 className="text-xl font-black tracking-tight">
-              {isCorrect ? "Excelente! Resposta correta!" : "Quase lá! Resposta incorreta"}
+            <h3 className="text-lg font-bold tracking-tight">
+              {isCorrect ? "Resposta correta" : "Resposta incorreta — revise com atenção"}
             </h3>
+            {signGloss && (
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                Glosa: {signGloss}
+              </p>
+            )}
             {explanation && (
               <p
                 className={cn(
-                  "text-sm font-semibold flex items-center gap-1.5",
-                  isCorrect ? "text-emerald-800" : "text-rose-800"
+                  "text-sm font-medium flex items-start gap-1.5",
+                  isCorrect ? "text-emerald-900" : "text-rose-900"
                 )}
               >
-                <Lightbulb className="w-4 h-4 shrink-0" />
+                <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>{explanation}</span>
               </p>
             )}
@@ -76,7 +83,7 @@ export function FeedbackBanner({
             autoFocus
           >
             <span>{isCorrect ? "Continuar" : "Entendi"}</span>
-            <ArrowRight className="w-5 h-5" />
+            <ArrowRight className="w-5 h-5" aria-hidden="true" />
           </Button>
         </div>
       </div>
