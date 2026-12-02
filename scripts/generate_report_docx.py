@@ -585,7 +585,7 @@ def build_report(output_path: str, toc_pages: dict[str, str], quadros_pages: dic
     doc.add_heading("1.4 Objetivos", level=2)
     add_body(
         doc,
-        "Objetivo geral (OG): Conceber, implementar e avaliar o software educativo Sinaliza para viabilizar a aprendizagem visual, progressiva e linguisticamente fundamentada da Libras em cenário autônomo apoiado por curadoria docente.",
+        "Objetivo geral (OG): Desenvolver o software educativo Sinaliza como ambiente visual, acessível e linguisticamente fundamentado para apoiar a aprendizagem progressiva e autônoma da Libras com curadoria docente.",
         indent=False,
         space_after=6,
     )
